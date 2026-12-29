@@ -1,0 +1,272 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Render for Eman</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a maker's assembly check
+   IDEA a workshop assembly drawing you can turn in your hands
+   PICTURE the full box in 3D, translucent acrylic over coloured hardware
+   COLOUR white or night ground, acrylic blue, steel grey, red corners, amber angles, green bolts
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: model left, views and parts list right; phone: title, model, views, parts */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#e8ebef);--mute:light-dark(#5a626d,#9aa3ad);--line:light-dark(#e2e5e9,#252b33);--panel:light-dark(#f5f7f9,#151a21);--acr:#5fb0ec;--steel:#6b7480;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1340px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 20px}
+.lede{color:var(--mute);margin:0 0 20px;max-width:64ch}
+.stage{display:grid;gap:20px}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 320px}}
+.fig{position:relative;height:min(68svh,640px);min-height:340px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);touch-action:none}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.side{display:flex;flex-direction:column;gap:18px}
+h2{font-size:17px;font-weight:800;margin:0 0 8px}
+.views{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible{outline:2px solid var(--acr);outline-offset:2px}
+.views button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.parts{display:grid;gap:6px}
+.parts button{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px 10px;text-align:left;align-items:start}
+.parts button[aria-pressed=false]{opacity:.42}
+.sw{width:14px;height:14px;border-radius:3px;margin-top:4px}
+.parts b{font-weight:600}
+.parts small{grid-column:2;color:var(--mute);font-size:13px;line-height:1.35}
+.note{border-left:3px solid var(--amber);padding:8px 12px;background:var(--panel);border-radius:0 8px 8px 0;font-size:14px}
+.foot{color:var(--mute);font-size:13px;margin-top:14px}
+</style>
+
+<div class="band">
+  <h1>Render for Eman</h1>
+  <div class="stage">
+    <div class="fig" id="fig"><div class="wait" id="wait">Loading 3D model…</div><div class="hint">Drag to turn, scroll or pinch to zoom, right-drag to pan</div></div>
+    <div class="side">
+      <div>
+        <h2>Views</h2>
+        <div class="views" id="views"></div>
+      </div>
+      <div>
+        <h2>Parts (tap to hide)</h2>
+        <div class="parts" id="parts"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const fig = document.getElementById('fig');
+const wait = document.getElementById('wait');
+if (!window.THREE || !THREE.OrbitControls) { wait.textContent = 'The 3D library did not load. Reload the page.'; }
+else {
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const scene = new THREE.Scene();
+const root = new THREE.Group();
+root.position.set(-250, 0, -250);
+scene.add(root);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 1.0); sun.position.set(400, 900, 500); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-600, -200, -400); scene.add(fill);
+const grid = new THREE.GridHelper(1600, 32, 0x8a929c, 0x8a929c);
+grid.position.y = -1000; grid.material.transparent = true; grid.material.opacity = 0.22; scene.add(grid);
+
+const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, metalness: 0.35, roughness: 0.45 }, o));
+const threads = (pitch) => {
+  const c = document.createElement('canvas'); c.width = 2; c.height = 16;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 16);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#bbbbbb'); gr.addColorStop(1, '#555555');
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 16);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 120 / pitch); return t;
+};
+const M = {
+  acr: std(0x9fd6ff, { metalness: 0, roughness: 0.08, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
+  edge: new THREE.LineBasicMaterial({ color: 0x3a8fd0, transparent: true, opacity: 0.9 }),
+  steel: std(0x6b7480, { metalness: 0.6 }),
+  leg: std(0x3d4450, { metalness: 0.6 }),
+  pcb: std(0x1d2026, { metalness: 0.1, roughness: 0.7 }),
+  nano: std(0x1f5fbf, { metalness: 0.1, roughness: 0.6 }),
+  brass: std(0xc9a227, { metalness: 0.7 }),
+  sw: std(0x2b6fe0, { metalness: 0.1 }),
+  bat: std(0x111316, { metalness: 0.05, roughness: 0.8 }),
+  sheet: std(0x26282b, { metalness: 0, roughness: 0.9 }),
+  red: std(0xe6261f), redBar: std(0xe6261f, { map: threads(1) }),
+  amber: std(0xffb400), amberBar: std(0xffb400, { map: threads(0.7) }),
+  green: std(0x00a05a)
+};
+const cats = { tops: [], shell: [], beams: [], legs: [], corner: [], angle: [], bolts: [], elec: [], insert: [] };
+const add = (m, cat) => { root.add(m); cats[cat].push(m); return m; };
+const box = (x0, x1, y0, y1, z0, z1, mat, cat) => {
+  const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)], [c, d] = [Math.min(y0, y1), Math.max(y0, y1)], [e, f] = [Math.min(z0, z1), Math.max(z0, z1)];
+  const geo = new THREE.BoxGeometry(b - a, d - c, f - e);
+  const m = new THREE.Mesh(geo, mat); m.position.set((a + b) / 2, (c + d) / 2, (e + f) / 2);
+  if (mat === M.acr) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), M.edge));
+  return add(m, cat);
+};
+const rod = (p, q, r, mat, cat, seg = 18) => {
+  const dir = new THREE.Vector3().subVectors(q, p);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dir.length(), seg), mat);
+  m.position.copy(p).add(q).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
+  return add(m, cat);
+};
+
+box(0, 500, 95, 100, 0, 500, M.acr, 'tops');
+box(5, 495, 94, 95, 5, 495, M.acr, 'tops');
+box(5, 495, 0, 5, 5, 495, M.acr, 'shell');
+box(0, 5, 0, 95, 0, 500, M.acr, 'shell');
+box(495, 500, 0, 95, 0, 500, M.acr, 'shell');
+box(5, 495, 0, 95, 0, 5, M.acr, 'shell');
+box(5, 495, 0, 95, 495, 500, M.acr, 'shell');
+
+const E = (u0, u1, y0, y1, v0, v1, mat) => box(5 + u0, 5 + u1, y0, y1, 5 + v0, 5 + v1, mat, 'elec');
+const EP = (u, y, v) => V(5 + u, y, 5 + v);
+E(209.415, 280.585, 5, 6.6, 370, 441.17, M.pcb);
+for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+  const u = 213.86 + i * 8.896, v = 374.45 + j * 8.896;
+  const c = new THREE.Color().setHSL((i + j) / 16, 0.9, 0.55);
+  E(u - 2.5, u + 2.5, 6.6, 8, v - 2.5, v + 2.5, std(c, { emissive: c, emissiveIntensity: 0.6 }));
+}
+E(180, 260, 10, 11.6, 446, 466, M.pcb);
+for (const [u, v] of [[182, 448], [258, 448], [182, 464], [258, 464], [267.18, 448.38], [307.82, 448.38], [267.18, 463.62], [307.82, 463.62]])
+  rod(EP(u, 5, v), EP(u, 10, v), 1.6, M.brass, 'elec', 6);
+E(265, 310, 10, 11.6, 447, 465, M.nano);
+E(280, 295, 11.6, 13, 450, 462, M.pcb);
+E(306, 313, 11.6, 14.6, 452, 460, M.steel);
+E(189, 201, 5, 15, 426, 434, M.sw);
+rod(EP(195, -8, 430), EP(195, 5, 430), 3, M.steel, 'elec');
+rod(EP(195, -2.5, 430), EP(195, 0, 430), 5, M.steel, 'elec', 6);
+rod(EP(195, -8, 430), EP(195, -22, 436), 1.2, M.steel, 'elec');
+E(216.5, 273.5, -16, 0, 372, 462, M.bat);
+box(199.2, 300.8, 95, 95.4, 347.085, 474.085, M.sheet, 'insert');
+
+const sides = [(a, d) => [d, a], (a, d) => [500 - d, a], (a, d) => [a, d], (a, d) => [a, 500 - d]];
+const beamAt = [95.33, 404.67];
+const bottomAt = [132.67, 367.33];
+for (const P of sides) {
+  const sp = (a, d, y) => { const [x, z] = P(a, d); return V(x, y, z); };
+  const sbox = (a0, a1, d0, d1, y0, y1, mat, cat) => { const [x0, z0] = P(a0, d0), [x1, z1] = P(a1, d1); return box(x0, x1, y0, y1, z0, z1, mat, cat); };
+  sbox(-3, 503, -3, 0, -3, 22, M.steel, 'beams');
+  sbox(-3, 503, -3, 22, -3, 0, M.steel, 'beams');
+  for (const a of bottomAt) {
+    rod(sp(a, 11, -7.5), sp(a, 11, -3), 5.2, M.green, 'bolts', 6);
+    rod(sp(a, 11, -7.5), sp(a, 11, 12), 3, M.green, 'bolts');
+    rod(sp(a, 11, 5), sp(a, 11, 10), 5.77, M.green, 'bolts', 6);
+  }
+  for (const a of beamAt) {
+    rod(sp(a, -7.5, 11), sp(a, -3, 11), 5.2, M.green, 'bolts', 6);
+    rod(sp(a, -7.5, 11), sp(a, 12, 11), 3, M.green, 'bolts');
+    rod(sp(a, 5, 11), sp(a, 10, 11), 5.77, M.green, 'bolts', 6);
+  }
+  sbox(240, 260, -2, 14, 100, 102, M.amber, 'angle');
+  sbox(240, 260, -2, 0, 82, 102, M.amber, 'angle');
+  rod(sp(250, 9.5, -10), sp(250, 9.5, 110), 2, M.amberBar, 'angle');
+  rod(sp(250, 9.5, 102), sp(250, 9.5, 105.2), 3.6, M.amber, 'angle', 6);
+  rod(sp(250, 9.5, -6.2), sp(250, 9.5, -3), 3.6, M.amber, 'angle', 6);
+  rod(sp(250, -4.5, 90.5), sp(250, -2, 90.5), 3.5, M.green, 'bolts');
+  rod(sp(250, -2, 90.5), sp(250, 7.5, 90.5), 2, M.green, 'bolts');
+  rod(sp(250, 5, 90.5), sp(250, 7.2, 90.5), 3.6, M.green, 'bolts', 6);
+  const ry = P === sides[0] || P === sides[1] ? -892.5 : -922.5;
+  sbox(-3, 503, -3, 0, ry - 12.5, ry + 12.5, M.leg, 'legs');
+  sbox(-3, 503, -3, 22, ry - 12.5, ry - 9.5, M.leg, 'legs');
+  for (const a of [9.5, 490.5]) {
+    rod(sp(a, -10.5, ry), sp(a, -6, ry), 5.2, M.green, 'legs', 6);
+    rod(sp(a, -10.5, ry), sp(a, 6, ry), 3, M.green, 'legs');
+    rod(sp(a, 0, ry), sp(a, 5, ry), 5.77, M.green, 'legs', 6);
+  }
+}
+
+for (const sx of [0, 1]) for (const sz of [0, 1]) {
+  const X = d => sx ? 500 - d : d, Z = d => sz ? 500 - d : d;
+  box(X(-6), X(-3), -1000, 22, Z(-6), Z(22), M.leg, 'legs');
+  box(X(-6), X(22), -1000, 22, Z(-6), Z(-3), M.leg, 'legs');
+  box(X(-2), X(30), 100, 102, Z(-2), Z(30), M.red, 'corner');
+  box(X(-2), X(0), 78, 102, Z(-2), Z(58), M.red, 'corner');
+  box(X(-2), X(58), 78, 102, Z(-2), Z(0), M.red, 'corner');
+  for (const t of [12, 49]) {
+    rod(V(X(-4.5), 86, Z(t)), V(X(-2), 86, Z(t)), 3.5, M.green, 'bolts');
+    rod(V(X(-2), 86, Z(t)), V(X(7.5), 86, Z(t)), 2, M.green, 'bolts');
+    rod(V(X(5), 86, Z(t)), V(X(7.2), 86, Z(t)), 3.6, M.green, 'bolts', 6);
+    rod(V(X(t), 86, Z(-4.5)), V(X(t), 86, Z(-2)), 3.5, M.green, 'bolts');
+    rod(V(X(t), 86, Z(-2)), V(X(t), 86, Z(7.5)), 2, M.green, 'bolts');
+    rod(V(X(t), 86, Z(5)), V(X(t), 86, Z(7.2)), 3.6, M.green, 'bolts', 6);
+  }
+  rod(V(X(18), -10, Z(18)), V(X(18), 110, Z(18)), 3, M.redBar, 'corner');
+  rod(V(X(18), 102, Z(18)), V(X(18), 107, Z(18)), 5.77, M.red, 'corner', 6);
+  rod(V(X(18), -8, Z(18)), V(X(18), -3, Z(18)), 5.77, M.red, 'corner', 6);
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setClearColor(0x000000, 0);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+fig.prepend(renderer.domElement);
+wait.remove();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 6000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+const render = () => renderer.render(scene, camera);
+controls.addEventListener('change', render);
+
+const views = [
+  ['Overview', [1500, 500, 1750], [0, -430, 0]],
+  ['Box only', [650, 480, 750], [0, 40, 0]],
+  ['Top', [0, 1250, 1], [0, 0, 0]],
+  ['Side', [0, -440, 2600], [0, -450, 0]],
+  ['Underneath', [620, -460, 720], [0, 0, 0]],
+  ['Leg and rails', [-520, -760, -470], [-250, -905, -250]],
+  ['Corner joint', [360, 200, 380], [232, 88, 232]],
+  ['Middle angle', [110, 190, 420], [0, 80, 240]],
+  ['Electronics', [-10, 330, 420], [-5, 0, 170]],
+  ['Sheet', [0, 420, 330], [0, 95, 160]],
+  ['Battery pack',[120, -260, 420], [-5, -40, 160]],
+  ['Beam nuts',[-160, 70, -95], [-240, 8, -155]]
+];
+const vbox = document.getElementById('views');
+const go = (i) => {
+  const [, p, t] = views[i];
+  camera.position.set(...p); controls.target.set(...t); controls.update();
+  vbox.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-current', i === j));
+  render();
+};
+views.forEach(([name], i) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => go(i); vbox.append(b); });
+
+const parts = [
+  ['tops', 'var(--acr)', 'Acrylic tops', 'Outer 500 × 500 × 5, inner 490 × 490 × 1'],
+  ['shell', 'var(--acr)', 'Walls and bottom', '2 walls 500 × 95, 2 walls 490 × 95, bottom 490 × 490, all 5 mm'],
+  ['beams', 'var(--steel)', 'Steel beams', '4 L-angles outside the bottom edges'],
+  ['legs', '#3d4450', 'Legs and rails', '4 L-angle legs 1 m below the box, 4 rails about 50 cm near the floor, 8 M6 bolts'],
+  ['corner', 'var(--red)', 'Corner brackets', '4 brackets, 4 M6 bars top to bottom, 8 nuts'],
+  ['angle', 'var(--amber)', 'Middle angles', '4 angles, 4 M4 bars down through the beams, 8 nuts'],
+  ['bolts', 'var(--green)', 'Bolts and screws', '16 M6 beam bolts, 20 M4 wall screws, each with a nut inside'],
+  ['elec', '#1f5fbf', 'Electronics', '8 × 8 LED matrix, 2 × 8 cm proto board, Arduino Nano and switch inside on the bottom panel, 6 × AA pack flat underneath'],
+  ['insert', '#26282b', '4 × 5 in sheet', '102 × 127 mm, between the inner and outer tops, centred over the LED matrix']
+];
+const pbox = document.getElementById('parts');
+parts.forEach(([k, c, name, sub]) => {
+  const b = document.createElement('button');
+  b.setAttribute('aria-pressed', 'true');
+  b.innerHTML = `<span class="sw" style="background:${c}"></span><b>${name}</b><small>${sub}</small>`;
+  b.onclick = () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    cats[k].forEach(m => m.visible = on); render();
+  };
+  pbox.append(b);
+});
+
+const size = () => {
+  const w = fig.clientWidth, h = fig.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render();
+};
+const ro = new ResizeObserver(size); ro.observe(fig);
+go(0); size();
+}
+}
+</script>
+
+</body></html>
