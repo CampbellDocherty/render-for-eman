@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
 <title>Render for Eman</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,6 +36,10 @@ button:focus-visible{outline:2px solid var(--acr);outline-offset:2px}
 .sw{width:14px;height:14px;border-radius:3px;margin-top:4px}
 .parts b{font-weight:600}
 .parts small{grid-column:2;color:var(--mute);font-size:13px;line-height:1.35}
+.hrow{display:flex;gap:10px;align-items:center}
+.hrow input{flex:1;height:44px;accent-color:var(--acr);cursor:pointer}
+.hrow output{font-weight:800;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:4.5em;text-align:right}
+.hsub{color:var(--mute);font-size:13px}
 .note{border-left:3px solid var(--amber);padding:8px 12px;background:var(--panel);border-radius:0 8px 8px 0;font-size:14px}
 .foot{color:var(--mute);font-size:13px;margin-top:14px}
 </style>
@@ -45,6 +49,11 @@ button:focus-visible{outline:2px solid var(--acr);outline-offset:2px}
   <div class="stage">
     <div class="fig" id="fig"><div class="wait" id="wait">Loading 3D model…</div><div class="hint">Drag to turn, scroll or pinch to zoom, right-drag to pan</div></div>
     <div class="side">
+      <div>
+        <h2><label for="h">Box height</label></h2>
+        <div class="hrow"><input type="range" id="h" min="60" max="300" step="5" value="150"><output id="hv" for="h">150 mm</output><button id="hreset" type="button">Reset</button></div>
+        <small class="hsub" id="hw">Walls 145 mm</small>
+      </div>
       <div>
         <h2>Views</h2>
         <div class="views" id="views"></div>
@@ -82,7 +91,7 @@ const threads = (pitch) => {
   const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 16);
   gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#bbbbbb'); gr.addColorStop(1, '#555555');
   g.fillStyle = gr; g.fillRect(0, 0, 2, 16);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 120 / pitch); return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 170 / pitch); return t;
 };
 const M = {
   acr: std(0x9fd6ff, { metalness: 0, roughness: 0.08, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
@@ -100,7 +109,8 @@ const M = {
   green: std(0x00a05a)
 };
 const cats = { tops: [], shell: [], beams: [], legs: [], corner: [], angle: [], bolts: [], elec: [], insert: [] };
-const add = (m, cat) => { root.add(m); cats[cat].push(m); return m; };
+const vis = {};
+const add = (m, cat) => { root.add(m); cats[cat].push(m); m.visible = vis[cat] !== false; return m; };
 const box = (x0, x1, y0, y1, z0, z1, mat, cat) => {
   const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)], [c, d] = [Math.min(y0, y1), Math.max(y0, y1)], [e, f] = [Math.min(z0, z1), Math.max(z0, z1)];
   const geo = new THREE.BoxGeometry(b - a, d - c, f - e);
@@ -116,90 +126,99 @@ const rod = (p, q, r, mat, cat, seg = 18) => {
   return add(m, cat);
 };
 
-box(0, 500, 95, 100, 0, 500, M.acr, 'tops');
-box(5, 495, 94, 95, 5, 495, M.acr, 'tops');
-box(5, 495, 0, 5, 5, 495, M.acr, 'shell');
-box(0, 5, 0, 95, 0, 500, M.acr, 'shell');
-box(495, 500, 0, 95, 0, 500, M.acr, 'shell');
-box(5, 495, 0, 95, 0, 5, M.acr, 'shell');
-box(5, 495, 0, 95, 495, 500, M.acr, 'shell');
+const ledMats = Array.from({ length: 64 }, (_, k) => { const c = new THREE.Color().setHSL(((k >> 3) + (k & 7)) / 16, 0.9, 0.55); return std(c, { emissive: c, emissiveIntensity: 0.6 }); });
+const build = (H) => {
+  root.children.slice().forEach(m => { m.traverse(o => o.geometry && o.geometry.dispose()); root.remove(m); });
+  for (const k in cats) cats[k] = [];
+  M.redBar.map.repeat.set(1, H + 20);
+  M.amberBar.map.repeat.set(1, (H + 20) / 0.7);
+  box(0, 500, H - 5, H, 0, 500, M.acr, 'tops');
+  box(5, 495, H - 6, H - 5, 5, 495, M.acr, 'tops');
+  box(5, 495, 0, 5, 5, 495, M.acr, 'shell');
+  box(0, 5, 0, H - 5, 0, 500, M.acr, 'shell');
+  box(495, 500, 0, H - 5, 0, 500, M.acr, 'shell');
+  box(5, 495, 0, H - 5, 0, 5, M.acr, 'shell');
+  box(5, 495, 0, H - 5, 495, 500, M.acr, 'shell');
 
-const E = (u0, u1, y0, y1, v0, v1, mat) => box(5 + u0, 5 + u1, y0, y1, 5 + v0, 5 + v1, mat, 'elec');
-const EP = (u, y, v) => V(5 + u, y, 5 + v);
-E(209.415, 280.585, 5, 6.6, 370, 441.17, M.pcb);
-for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-  const u = 213.86 + i * 8.896, v = 374.45 + j * 8.896;
-  const c = new THREE.Color().setHSL((i + j) / 16, 0.9, 0.55);
-  E(u - 2.5, u + 2.5, 6.6, 8, v - 2.5, v + 2.5, std(c, { emissive: c, emissiveIntensity: 0.6 }));
-}
-E(180, 260, 10, 11.6, 446, 466, M.pcb);
-for (const [u, v] of [[182, 448], [258, 448], [182, 464], [258, 464], [267.18, 448.38], [307.82, 448.38], [267.18, 463.62], [307.82, 463.62]])
-  rod(EP(u, 5, v), EP(u, 10, v), 1.6, M.brass, 'elec', 6);
-E(265, 310, 10, 11.6, 447, 465, M.nano);
-E(280, 295, 11.6, 13, 450, 462, M.pcb);
-E(306, 313, 11.6, 14.6, 452, 460, M.steel);
-E(189, 201, 5, 15, 426, 434, M.sw);
-rod(EP(195, -8, 430), EP(195, 5, 430), 3, M.steel, 'elec');
-rod(EP(195, -2.5, 430), EP(195, 0, 430), 5, M.steel, 'elec', 6);
-rod(EP(195, -8, 430), EP(195, -22, 436), 1.2, M.steel, 'elec');
-E(216.5, 273.5, -16, 0, 372, 462, M.bat);
-box(199.2, 300.8, 95, 95.4, 347.085, 474.085, M.sheet, 'insert');
+  const E = (u0, u1, y0, y1, v0, v1, mat) => box(5 + u0, 5 + u1, y0, y1, 5 + v0, 5 + v1, mat, 'elec');
+  const EP = (u, y, v) => V(5 + u, y, 5 + v);
+  E(209.415, 280.585, 5, 6.6, 370, 441.17, M.pcb);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const u = 213.86 + i * 8.896, v = 374.45 + j * 8.896;
+    E(u - 2.5, u + 2.5, 6.6, 8, v - 2.5, v + 2.5, ledMats[i * 8 + j]);
+  }
+  E(180, 260, 10, 11.6, 446, 466, M.pcb);
+  for (const [u, v] of [[182, 448], [258, 448], [182, 464], [258, 464], [267.18, 448.38], [307.82, 448.38], [267.18, 463.62], [307.82, 463.62]])
+    rod(EP(u, 5, v), EP(u, 10, v), 1.6, M.brass, 'elec', 6);
+  E(265, 310, 10, 11.6, 447, 465, M.nano);
+  E(280, 295, 11.6, 13, 450, 462, M.pcb);
+  E(306, 313, 11.6, 14.6, 452, 460, M.steel);
+  E(189, 201, 5, 15, 426, 434, M.sw);
+  rod(EP(195, -8, 430), EP(195, 5, 430), 3, M.steel, 'elec');
+  rod(EP(195, -2.5, 430), EP(195, 0, 430), 5, M.steel, 'elec', 6);
+  rod(EP(195, -8, 430), EP(195, -22, 436), 1.2, M.steel, 'elec');
+  E(216.5, 273.5, -16, 0, 372, 462, M.bat);
+  box(199.2, 300.8, H - 5, H - 4.6, 347.085, 474.085, M.sheet, 'insert');
 
-const sides = [(a, d) => [d, a], (a, d) => [500 - d, a], (a, d) => [a, d], (a, d) => [a, 500 - d]];
-const beamAt = [95.33, 404.67];
-const bottomAt = [132.67, 367.33];
-for (const P of sides) {
-  const sp = (a, d, y) => { const [x, z] = P(a, d); return V(x, y, z); };
-  const sbox = (a0, a1, d0, d1, y0, y1, mat, cat) => { const [x0, z0] = P(a0, d0), [x1, z1] = P(a1, d1); return box(x0, x1, y0, y1, z0, z1, mat, cat); };
-  sbox(-3, 503, -3, 0, -3, 22, M.steel, 'beams');
-  sbox(-3, 503, -3, 22, -3, 0, M.steel, 'beams');
-  for (const a of bottomAt) {
-    rod(sp(a, 11, -7.5), sp(a, 11, -3), 5.2, M.green, 'bolts', 6);
-    rod(sp(a, 11, -7.5), sp(a, 11, 12), 3, M.green, 'bolts');
-    rod(sp(a, 11, 5), sp(a, 11, 10), 5.77, M.green, 'bolts', 6);
+  const sides = [(a, d) => [d, a], (a, d) => [500 - d, a], (a, d) => [a, d], (a, d) => [a, 500 - d]];
+  const beamAt = [95.33, 404.67];
+  const bottomAt = [132.67, 367.33];
+  for (const P of sides) {
+    const sp = (a, d, y) => { const [x, z] = P(a, d); return V(x, y, z); };
+    const sbox = (a0, a1, d0, d1, y0, y1, mat, cat) => { const [x0, z0] = P(a0, d0), [x1, z1] = P(a1, d1); return box(x0, x1, y0, y1, z0, z1, mat, cat); };
+    sbox(-3, 503, -3, 0, -3, 22, M.steel, 'beams');
+    sbox(-3, 503, -3, 22, -3, 0, M.steel, 'beams');
+    for (const a of bottomAt) {
+      rod(sp(a, 11, -7.5), sp(a, 11, -3), 5.2, M.green, 'bolts', 6);
+      rod(sp(a, 11, -7.5), sp(a, 11, 12), 3, M.green, 'bolts');
+      rod(sp(a, 11, 5), sp(a, 11, 10), 5.77, M.green, 'bolts', 6);
+    }
+    for (const a of beamAt) {
+      rod(sp(a, -7.5, 11), sp(a, -3, 11), 5.2, M.green, 'bolts', 6);
+      rod(sp(a, -7.5, 11), sp(a, 12, 11), 3, M.green, 'bolts');
+      rod(sp(a, 5, 11), sp(a, 10, 11), 5.77, M.green, 'bolts', 6);
+    }
+    sbox(240, 260, -2, 14, H, H + 2, M.amber, 'angle');
+    sbox(240, 260, -2, 0, H - 18, H + 2, M.amber, 'angle');
+    rod(sp(250, 9.5, -10), sp(250, 9.5, H + 10), 2, M.amberBar, 'angle');
+    rod(sp(250, 9.5, H + 2), sp(250, 9.5, H + 5.2), 3.6, M.amber, 'angle', 6);
+    rod(sp(250, 9.5, -6.2), sp(250, 9.5, -3), 3.6, M.amber, 'angle', 6);
+    rod(sp(250, -4.5, H - 9.5), sp(250, -2, H - 9.5), 3.5, M.green, 'bolts');
+    rod(sp(250, -2, H - 9.5), sp(250, 7.5, H - 9.5), 2, M.green, 'bolts');
+    rod(sp(250, 5, H - 9.5), sp(250, 7.2, H - 9.5), 3.6, M.green, 'bolts', 6);
+    const ry = P === sides[0] || P === sides[1] ? -892.5 : -922.5;
+    sbox(-3, 503, -3, 0, ry - 12.5, ry + 12.5, M.leg, 'legs');
+    sbox(-3, 503, -3, 22, ry - 12.5, ry - 9.5, M.leg, 'legs');
+    for (const a of [9.5, 490.5]) {
+      rod(sp(a, -10.5, ry), sp(a, -6, ry), 5.2, M.green, 'legs', 6);
+      rod(sp(a, -10.5, ry), sp(a, 6, ry), 3, M.green, 'legs');
+      rod(sp(a, 0, ry), sp(a, 5, ry), 5.77, M.green, 'legs', 6);
+    }
   }
-  for (const a of beamAt) {
-    rod(sp(a, -7.5, 11), sp(a, -3, 11), 5.2, M.green, 'bolts', 6);
-    rod(sp(a, -7.5, 11), sp(a, 12, 11), 3, M.green, 'bolts');
-    rod(sp(a, 5, 11), sp(a, 10, 11), 5.77, M.green, 'bolts', 6);
-  }
-  sbox(240, 260, -2, 14, 100, 102, M.amber, 'angle');
-  sbox(240, 260, -2, 0, 82, 102, M.amber, 'angle');
-  rod(sp(250, 9.5, -10), sp(250, 9.5, 110), 2, M.amberBar, 'angle');
-  rod(sp(250, 9.5, 102), sp(250, 9.5, 105.2), 3.6, M.amber, 'angle', 6);
-  rod(sp(250, 9.5, -6.2), sp(250, 9.5, -3), 3.6, M.amber, 'angle', 6);
-  rod(sp(250, -4.5, 90.5), sp(250, -2, 90.5), 3.5, M.green, 'bolts');
-  rod(sp(250, -2, 90.5), sp(250, 7.5, 90.5), 2, M.green, 'bolts');
-  rod(sp(250, 5, 90.5), sp(250, 7.2, 90.5), 3.6, M.green, 'bolts', 6);
-  const ry = P === sides[0] || P === sides[1] ? -892.5 : -922.5;
-  sbox(-3, 503, -3, 0, ry - 12.5, ry + 12.5, M.leg, 'legs');
-  sbox(-3, 503, -3, 22, ry - 12.5, ry - 9.5, M.leg, 'legs');
-  for (const a of [9.5, 490.5]) {
-    rod(sp(a, -10.5, ry), sp(a, -6, ry), 5.2, M.green, 'legs', 6);
-    rod(sp(a, -10.5, ry), sp(a, 6, ry), 3, M.green, 'legs');
-    rod(sp(a, 0, ry), sp(a, 5, ry), 5.77, M.green, 'legs', 6);
-  }
-}
 
-for (const sx of [0, 1]) for (const sz of [0, 1]) {
-  const X = d => sx ? 500 - d : d, Z = d => sz ? 500 - d : d;
-  box(X(-6), X(-3), -1000, 22, Z(-6), Z(22), M.leg, 'legs');
-  box(X(-6), X(22), -1000, 22, Z(-6), Z(-3), M.leg, 'legs');
-  box(X(-2), X(30), 100, 102, Z(-2), Z(30), M.red, 'corner');
-  box(X(-2), X(0), 78, 102, Z(-2), Z(58), M.red, 'corner');
-  box(X(-2), X(58), 78, 102, Z(-2), Z(0), M.red, 'corner');
-  for (const t of [12, 49]) {
-    rod(V(X(-4.5), 86, Z(t)), V(X(-2), 86, Z(t)), 3.5, M.green, 'bolts');
-    rod(V(X(-2), 86, Z(t)), V(X(7.5), 86, Z(t)), 2, M.green, 'bolts');
-    rod(V(X(5), 86, Z(t)), V(X(7.2), 86, Z(t)), 3.6, M.green, 'bolts', 6);
-    rod(V(X(t), 86, Z(-4.5)), V(X(t), 86, Z(-2)), 3.5, M.green, 'bolts');
-    rod(V(X(t), 86, Z(-2)), V(X(t), 86, Z(7.5)), 2, M.green, 'bolts');
-    rod(V(X(t), 86, Z(5)), V(X(t), 86, Z(7.2)), 3.6, M.green, 'bolts', 6);
+  for (const sx of [0, 1]) for (const sz of [0, 1]) {
+    const X = d => sx ? 500 - d : d, Z = d => sz ? 500 - d : d;
+    box(X(-6), X(-3), -1000, 22, Z(-6), Z(22), M.leg, 'legs');
+    box(X(-6), X(22), -1000, 22, Z(-6), Z(-3), M.leg, 'legs');
+    box(X(-2), X(30), H, H + 2, Z(-2), Z(30), M.red, 'corner');
+    box(X(-2), X(0), H - 22, H + 2, Z(-2), Z(58), M.red, 'corner');
+    box(X(-2), X(58), H - 22, H + 2, Z(-2), Z(0), M.red, 'corner');
+    for (const t of [12, 49]) {
+      rod(V(X(-4.5), H - 14, Z(t)), V(X(-2), H - 14, Z(t)), 3.5, M.green, 'bolts');
+      rod(V(X(-2), H - 14, Z(t)), V(X(7.5), H - 14, Z(t)), 2, M.green, 'bolts');
+      rod(V(X(5), H - 14, Z(t)), V(X(7.2), H - 14, Z(t)), 3.6, M.green, 'bolts', 6);
+      rod(V(X(t), H - 14, Z(-4.5)), V(X(t), H - 14, Z(-2)), 3.5, M.green, 'bolts');
+      rod(V(X(t), H - 14, Z(-2)), V(X(t), H - 14, Z(7.5)), 2, M.green, 'bolts');
+      rod(V(X(t), H - 14, Z(5)), V(X(t), H - 14, Z(7.2)), 3.6, M.green, 'bolts', 6);
+    }
+    rod(V(X(18), -10, Z(18)), V(X(18), H + 10, Z(18)), 3, M.redBar, 'corner');
+    rod(V(X(18), H + 2, Z(18)), V(X(18), H + 7, Z(18)), 5.77, M.red, 'corner', 6);
+    rod(V(X(18), -8, Z(18)), V(X(18), -3, Z(18)), 5.77, M.red, 'corner', 6);
   }
-  rod(V(X(18), -10, Z(18)), V(X(18), 110, Z(18)), 3, M.redBar, 'corner');
-  rod(V(X(18), 102, Z(18)), V(X(18), 107, Z(18)), 5.77, M.red, 'corner', 6);
-  rod(V(X(18), -8, Z(18)), V(X(18), -3, Z(18)), 5.77, M.red, 'corner', 6);
-}
+};
+
+let H = 150;
+build(H);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
@@ -214,22 +233,23 @@ controls.addEventListener('change', render);
 
 const views = [
   ['Overview', [1500, 500, 1750], [0, -430, 0]],
-  ['Box only', [650, 480, 750], [0, 40, 0]],
+  ['Box only', h => [650, h + 380, 750], h => [0, h * 0.43, 0]],
   ['Top', [0, 1250, 1], [0, 0, 0]],
   ['Side', [0, -440, 2600], [0, -450, 0]],
   ['Underneath', [620, -460, 720], [0, 0, 0]],
   ['Leg and rails', [-520, -760, -470], [-250, -905, -250]],
-  ['Corner joint', [360, 200, 380], [232, 88, 232]],
-  ['Middle angle', [110, 190, 420], [0, 80, 240]],
+  ['Corner joint', h => [360, h + 100, 380], h => [232, h - 12, 232]],
+  ['Middle angle', h => [110, h + 90, 420], h => [0, h - 20, 240]],
   ['Electronics', [-10, 330, 420], [-5, 0, 170]],
-  ['Sheet', [0, 420, 330], [0, 95, 160]],
+  ['Sheet', h => [0, h + 320, 330], h => [0, h - 5, 160]],
   ['Battery pack',[120, -260, 420], [-5, -40, 160]],
   ['Beam nuts',[-160, 70, -95], [-240, 8, -155]]
 ];
 const vbox = document.getElementById('views');
 const go = (i) => {
+  const at = v => typeof v === 'function' ? v(H) : v;
   const [, p, t] = views[i];
-  camera.position.set(...p); controls.target.set(...t); controls.update();
+  camera.position.set(...at(p)); controls.target.set(...at(t)); controls.update();
   vbox.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-current', i === j));
   render();
 };
@@ -237,7 +257,7 @@ views.forEach(([name], i) => { const b = document.createElement('button'); b.tex
 
 const parts = [
   ['tops', 'var(--acr)', 'Acrylic tops', 'Outer 500 × 500 × 5, inner 490 × 490 × 1'],
-  ['shell', 'var(--acr)', 'Walls and bottom', '2 walls 500 × 95, 2 walls 490 × 95, bottom 490 × 490, all 5 mm'],
+  ['shell', 'var(--acr)', 'Walls and bottom', ''],
   ['beams', 'var(--steel)', 'Steel beams', '4 L-angles outside the bottom edges'],
   ['legs', '#3d4450', 'Legs and rails', '4 L-angle legs 1 m below the box, 4 rails about 50 cm near the floor, 8 M6 bolts'],
   ['corner', 'var(--red)', 'Corner brackets', '4 brackets, 4 M6 bars top to bottom, 8 nuts'],
@@ -250,14 +270,25 @@ const pbox = document.getElementById('parts');
 parts.forEach(([k, c, name, sub]) => {
   const b = document.createElement('button');
   b.setAttribute('aria-pressed', 'true');
-  b.innerHTML = `<span class="sw" style="background:${c}"></span><b>${name}</b><small>${sub}</small>`;
+  b.innerHTML = `<span class="sw" style="background:${c}"></span><b>${name}</b><small id="sub-${k}">${sub}</small>`;
   b.onclick = () => {
     const on = b.getAttribute('aria-pressed') !== 'true';
     b.setAttribute('aria-pressed', on);
+    vis[k] = on;
     cats[k].forEach(m => m.visible = on); render();
   };
   pbox.append(b);
 });
+
+const hIn = document.getElementById('h'), hOut = document.getElementById('hv'), hWall = document.getElementById('hw');
+const label = () => {
+  hOut.textContent = `${H} mm`;
+  hWall.textContent = `Walls ${H - 5} mm, cut files are drawn for 150 mm`;
+  document.getElementById('sub-shell').textContent = `2 walls 500 × ${H - 5}, 2 walls 490 × ${H - 5}, bottom 490 × 490, all 5 mm`;
+};
+hIn.addEventListener('input', () => { H = +hIn.value; build(H); label(); render(); });
+document.getElementById('hreset').onclick = () => { hIn.value = 150; H = 150; build(H); label(); render(); };
+label();
 
 const size = () => {
   const w = fig.clientWidth, h = fig.clientHeight;
@@ -268,5 +299,3 @@ go(0); size();
 }
 }
 </script>
-
-</body></html>
